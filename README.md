@@ -1,215 +1,186 @@
-# VisionAid – Kính thông minh tích hợp AI
+# VisionAid – AI-Powered Smart Glasses
 
-**VisionAid** là kính thông minh tích hợp AI dành cho người khiếm thị. Bản này gồm hai module:
+**VisionAid** is a pair of AI-powered smart glasses designed for visually impaired users. This release includes two modules:
 
-1. **Chỉ đường theo vạch** (gạch dẫn đường / vạch xúc giác): camera trên kính nhìn vạch và vật cản phía trước, nói hướng
-   đi bằng tiếng Việt.
-2. **Quan sát môi trường** (`quan_sat.py`): người dùng hỏi bằng giọng nói ("Phía trước có gì?", "Bên phải có gì?"), máy
-   tính đưa khung hình mới nhất kèm câu hỏi cho **mô hình nhìn chạy ngay trên máy** (Qwen3-VL-2B), điện thoại đọc câu
-   trả lời. Ảnh không gửi ra dịch vụ bên ngoài.
+1. **Tactile Path Navigation**: the camera on the glasses detects tactile paving and obstacles ahead, providing spoken navigation guidance in Vietnamese.
+2. **Environment Observation** (`quan_sat.py`): the user asks questions by voice ("What's ahead?", "What's on the right?"), the computer sends the latest camera frame along with the question to an **on-device vision model** (Qwen3-VL-2B), and the phone reads the answer aloud. Images are never sent to external services.
 
-## Tác giả
+## Author
 
-**VisionAid do Đặng Đức Anh
-- **Module chỉ đường theo vạch:** đo hai mép vạch và độ lệch, luật nói "dịch trái/phải", bộ điều khiển vật chắn trên vạch
-  (chọn bên đi vòng, "Đã về vạch", nhớ xe chắn khi xe che mép vạch), né vật cản bằng độ sâu, cảnh báo xe đang tới và
-  lọc báo nhầm, ưu tiên câu gấp.
-- **Module quan sát môi trường:** nút Hỏi trên app, mô hình nhìn chạy trên máy (llama.cpp + Qwen3-VL-2B), công cụ thử
-  trên video (`tools/thu_quan_sat.py`).
-- **Kính ESP32 ảo** để phát lại video như camera kính thật, bộ quét câu mâu thuẫn, bộ test (hơn 300 test), video demo.
+**VisionAid is developed by Đặng Đức Anh.**
 
-> **Bản thử nghiệm — CHƯA an toàn cho người dùng thật.** Mới kiểm trên video quay ở vỉa hè Hà Nội (phát lại như kính
-> ESP32), chưa thử với người khiếm thị đi thật. Luôn dùng kèm gậy.
+- **Tactile path navigation module:** measures both edges of the tactile path and lateral offset, "shift left/right" speech rules, on-path obstacle controller (choosing detour direction, "Back on the tactile path", remembering parked vehicles when they occlude path edges), depth-based obstacle avoidance, approaching vehicle warning with false-positive filtering, and urgent prompt prioritization.
+- **Environment observation module:** Ask button in the app, on-device vision model (llama.cpp + Qwen3-VL-2B), and video testing tool (`tools/thu_quan_sat.py`).
+- **Virtual ESP32 glasses** to replay recorded video like a real smart-glasses camera, contradictory prompt scanner, test suite (300+ tests), and demo videos.
+
+> **Experimental prototype — NOT yet safe for real-world use.** Only tested on recorded Hanoi sidewalk videos (replayed as an ESP32 camera stream), not yet tested with blind users walking in the real world. Always use together with a white cane.
 
 ## Demo
 
-**Video đầy đủ (3 phút 33 giây, có tiếng): [xem / tải tại mục Releases](https://github.com/ducanhdhtb06-hub/VisionAid/releases/tag/demo-v0.1)**
+**Full video (3 min 33 sec, with audio): [watch / download on Releases](https://github.com/ducanhdhtb06-hub/VisionAid/releases/tag/demo-v0.1)**
 
-| Module 1: chỉ đường theo vạch | Module 2: quan sát môi trường |
+| Module 1: Tactile Path Navigation | Module 2: Environment Observation |
 |---|---|
-| ![chỉ đường theo vạch](docs/anh/demo_chi_duong.gif) | ![quan sát môi trường](docs/anh/demo_quan_sat.gif) |
+| ![Tactile path navigation](docs/anh/demo_chi_duong.gif) | ![Environment observation](docs/anh/demo_quan_sat.gif) |
 
-| Xe đỗ lấn vạch, kính bảo đi vòng | Xe chạy tới, kính bảo dừng |
+| Parked vehicle blocking the path — glasses guide around it | Approaching vehicle — glasses warn to stop |
 |---|---|
-| ![xe đỗ lấn vạch](docs/anh/chi_duong_xe_lan_vach.jpg) | ![xe chạy tới](docs/anh/chi_duong_xe_toi.jpg) |
+| ![Parked vehicle blocking path](docs/anh/chi_duong_xe_lan_vach.jpg) | ![Approaching vehicle](docs/anh/chi_duong_xe_toi.jpg) |
 
-| Hỏi "Phía trước tôi là gì?" | Hỏi "Chữ ở biển xanh là gì?" |
+| Asking "What is in front of me?" | Asking "What does the blue sign say?" |
 |---|---|
-| ![hành lang](docs/anh/quan_sat_hanh_lang.jpg) | ![biển xanh](docs/anh/quan_sat_bien_xanh.jpg) |
+| ![Hallway observation](docs/anh/quan_sat_hanh_lang.jpg) | ![Blue sign observation](docs/anh/quan_sat_bien_xanh.jpg) |
 
-Mọi câu nói và hình vẽ trong video là đầu ra thật của hệ thống trên video quay bằng điện thoại, không dựng giả.
-GIF và ảnh module 2 ở trên xuất lại ngày 11/11 bằng mô hình nhìn chạy trên máy (Qwen3-VL-2B), mỗi câu hỏi chạy một
-lần, giữ nguyên kết quả (còn sai chính tả nhỏ khi đọc biển: "VIÊN THỐNG", "VNPPT"). Video module 2 bản mới (36 giây,
-có phụ đề câu hỏi và câu trả lời): [`docs/video/demo_module2_qwen.mp4`](docs/video/demo_module2_qwen.mp4). Video đầy đủ
-ở Releases quay ngày 30/10, phần quan sát trong đó còn dùng Gemini.
+All spoken prompts and overlays in the videos are real system outputs produced on smartphone-recorded footage, with no staged results.
+The Module 2 GIF and screenshots above were re-rendered on Nov 11 using the on-device vision model (Qwen3-VL-2B), running each question once with unmodified outputs (including minor OCR typos on signage: `"VIÊN THỐNG"`, `"VNPPT"`). Updated Module 2 demo video (36 seconds, with question and answer subtitles): [`docs/video/demo_module2_qwen.mp4`](docs/video/demo_module2_qwen.mp4). The full video in Releases was recorded on Oct 30, when the observation module still used Gemini.
 
-## App: điện thoại đóng vai kính
+## App: Using a Smartphone as Smart Glasses
 
-**Mở app: https://ducanhdhtb06-hub.github.io/VisionAid/**
+**Open the app: https://ducanhdhtb06-hub.github.io/VisionAid/**
 
-Khi chưa có kính, camera điện thoại thay cho camera trên kính: kẹp điện thoại nằm ngang lên vành mũ, đeo tai nghe, bấm
-"Bắt đầu dẫn đường". Ảnh được gửi về máy tính chạy AI, lời dẫn đọc qua tai nghe. Khi có kính, app giữ nguyên, chỉ đổi nguồn
-hình.
+When the glasses hardware is not available, a smartphone camera stands in for the camera on the glasses: clip the phone horizontally onto a cap brim, wear earphones, and tap "Start navigation". Video frames are streamed to the computer running AI, and voice prompts are spoken through the earphones. Once the glasses hardware is available, the app stays the same and only swaps the video source.
 
-![app VisionAid](docs/anh/app_man_hinh.jpg)
+![VisionAid app](docs/anh/app_man_hinh.jpg)
 
-- Cài như app: trên iPhone bấm Chia sẻ → "Thêm vào MH chính"; trên Android mở menu ⋮ → "Cài đặt ứng dụng".
-- **Hỏi kính:** khi đang dẫn đường, giữ nửa phải màn hình ("Giữ để hỏi"), nói câu hỏi ("Phía trước có gì?", "Bên phải
-  có gì?") rồi thả tay. Điện thoại tự chuyển giọng nói thành chữ; máy tính hỏi **model nhìn chạy ngay trên máy**
-  (Qwen3-VL-2B) với hình camera lúc đó, điện thoại đọc câu trả lời — **dưới 1 giây**, ảnh **không rời máy tính**.
-  Trong lúc giữ nút, kính **im** (tiếng kính lọt vào micro làm câu hỏi bị nghe sai), kể cả cảnh báo: chỉ hỏi khi đang
-  đứng yên. Thả tay xong, "Dừng lại" vẫn được nói trước, kể cả khi đang trả lời.
-- App cần **máy tính chạy AI** đang bật: máy tính in một mã QR, quét mã đó để app biết gửi hình tới đâu. Mở link trần
-  không quét mã thì xem được giao diện và hướng dẫn, nhưng chưa dẫn đường được.
-- Mã nguồn app: [`app/`](app/) (HTML + JavaScript, không cần cài đặt gì).
+- Install as a web app: on iPhone, tap Share → "Add to Home Screen"; on Android, open menu ⋮ → "Install app".
+- **Ask the glasses:** while navigating, press and hold the right half of the screen ("Hold to ask"), ask a question ("What's ahead?", "What's on the right?"), then release. The phone transcribes speech to text on-device; the computer queries the **local vision model** (Qwen3-VL-2B) with the current camera frame, and the phone speaks the answer — **under 1 second**, and images **never leave the computer**. While holding the button, the glasses stay **silent** (so voice prompts don't leak into the microphone and corrupt recognition), including hazard warnings — only ask while standing still. Once released, "Stop." still takes priority even while an answer is being spoken.
+- The app requires the **AI server running on a computer**: the server prints a QR code that the app scans to know where to send frames. Opening the URL directly without scanning the QR code shows the UI and instructions, but cannot start navigation.
+- App source code: [`app/`](app/) (HTML + JavaScript, no installation required).
 
-## Kiến trúc
+## Architecture
 
-Các sơ đồ dưới đây mô tả hệ thống đầy đủ. Repo này chứa **hai module** cùng phần phụ thuộc cần để chạy test; máy chủ
-`app_main.py`, `NavigationMaster`, phần nghe giọng nói và firmware kính lấy từ dự án gốc.
+The diagrams below describe the full system. This repository contains the **two modules** along with the dependencies needed to run tests; the `app_main.py` server, `NavigationMaster`, voice input pipeline, and glasses firmware come from the base project.
 
-**Phần mềm**
+**Software**
 
-![kiến trúc phần mềm](docs/anh/kien_truc_phan_mem.png)
+![Software architecture](docs/anh/kien_truc_phan_mem.png)
 
-**Quy trình xử lý** (xanh: đã thử trên máy tính · cam: dự kiến · xám: ý tưởng)
+**Processing Pipeline** (green: tested on PC · orange: planned · gray: concept)
 
-![quy trình xử lý](docs/anh/quy_trinh_xu_ly.png)
+![Processing pipeline](docs/anh/quy_trinh_xu_ly.png)
 
-**Phần cứng:** hệ thống đã thử (kính gửi dữ liệu về máy tính) và phương án dự kiến (điện thoại Android, BLE, motor rung)
+**Hardware:** tested setup (glasses streaming data to PC) and planned design (Android phone, BLE, vibration motors)
 
-| Hệ thống đã thử | Phương án dự kiến (chưa thực hiện) |
+| Tested Setup | Planned Design (Not Yet Built) |
 |---|---|
-| ![kiến trúc phần cứng](docs/anh/kien_truc_phan_cung.png) | ![phương án phần cứng](docs/anh/phuong_an_phan_cung.png) |
+| ![Hardware architecture](docs/anh/kien_truc_phan_cung.png) | ![Planned hardware design](docs/anh/phuong_an_phan_cung.png) |
 
-**Chi tiết từng module**
+**Module Details**
 
-| Module 1: chỉ đường theo vạch | Module 2: quan sát môi trường |
+| Module 1: Tactile Path Navigation | Module 2: Environment Observation |
 |---|---|
-| ![module 1](docs/anh/module1_chi_duong.png) | ![module 2](docs/anh/module2_quan_sat.png) |
+| ![Module 1](docs/anh/module1_chi_duong.png) | ![Module 2](docs/anh/module2_quan_sat.png) |
 
-## Kính làm gì
+## What the Glasses Do
 
-| Tình huống | Kính nói |
+| Situation | Voice Prompt (spoken in Vietnamese) |
 |---|---|
-| Tìm thấy vạch / lệch khỏi vạch | "Đã thấy vạch dẫn đường." / "Dịch sang trái" / "Dịch sang phải" |
-| Vật đỗ đè lên vạch | "Xe máy chắn vạch bên phải. Đi sang trái." / "Xe máy chắn giữa vạch. Đi sang trái, dò gậy." / "… Dùng gậy dò đường vòng." |
-| Đi vòng xong, về lại vạch | "Đã về vạch." |
-| Xe đang chạy tới | "Xe máy, bên trái, đang tới" → "Dừng lại." |
-| Mép vỉa hè, cầu thang, vật ngang đầu | "Sắp xuống lòng đường, phía trước", "Cầu thang lên, phía trước", "Dừng lại. Vật cản ngang đầu" |
+| Tactile path found / drifting off path | "Tactile path detected." / "Shift left" / "Shift right" |
+| Parked obstacle on the path | "Motorbike blocking the right side of the path. Go left." / "Motorbike blocking the center of the path. Go left, probe with your cane." / "… Use your cane to find a way around." |
+| Back on the path after detour | "Back on the tactile path." |
+| Approaching vehicle | "Motorbike, on the left, approaching" → "Stop." |
+| Curb, stairs, head-level obstacle | "Curb ahead", "Stairs going up ahead", "Stop. Head-level obstacle" |
 
-Nguyên tắc: **một giọng nói, ít lời** — khi đang theo vạch chỉ quan tâm vật trong vùng vạch (vật cạnh vạch thì im),
-không đọc số mét, không bao giờ bảo đi về phía lòng đường hay về phía xe đang lao tới; 5 loại nguy hiểm luôn báo.
+Design principle: **single voice, minimal speech** — while following the tactile path, only obstacles inside the path corridor are announced (objects beside the path are ignored), distances in meters are omitted, and the system never directs the user toward the roadway or an oncoming vehicle; the 5 critical hazard types are always announced.
 
-## Module quan sát môi trường
+## Environment Observation Module
 
-Module 2 dùng **một mô hình duy nhất**, chạy ngay trên máy tính: [llama.cpp](https://github.com/ggml-org/llama.cpp)
-`llama-server` (MIT) chạy **Qwen3-VL-2B-Instruct** bản GGUF Q4_K_M (Apache-2.0,
-[Qwen/Qwen3-VL-2B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF)) trên GPU qua Vulkan, cổng tương
-thích OpenAI `http://127.0.0.1:8090/v1` (`AIGLASS_MAY_NHIN_URL`). Máy chủ của app (`chay.py`) tự bật / tắt nó. Không cần
-khóa API, không trả phí theo lượt hỏi, ảnh camera không rời máy tính. Câu trả lời là chữ, điện thoại tự đọc bằng giọng
-tiếng Việt có sẵn. (Đến 10/11 module này còn dùng Gemini; đã gỡ ngày 11/11.)
+Module 2 runs a **single model** locally on the computer: [llama.cpp](https://github.com/ggml-org/llama.cpp) `llama-server` (MIT) serving **Qwen3-VL-2B-Instruct** GGUF Q4_K_M (Apache-2.0, [Qwen/Qwen3-VL-2B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF)) on GPU via Vulkan, exposed on an OpenAI-compatible endpoint at `http://127.0.0.1:8090/v1` (`AIGLASS_MAY_NHIN_URL`). The app server (`chay.py`) starts and stops it automatically. No API keys, no per-query fees, and camera frames never leave the machine. Answers are returned as text and spoken on the phone using its built-in Vietnamese TTS voice. (Until Nov 10 this module used Gemini; Gemini was removed on Nov 11.)
 
-| Đo 2026-11-10, RTX 4060 Laptop | |
+| Benchmark (2026-11-10, RTX 4060 Laptop) | |
 |---|---|
-| Một câu trả lời | 0,25–0,63 s |
-| Từ lúc hỏi tới khi điện thoại nhận câu trả lời | 0,39–0,67 s |
-| Bộ nhớ GPU | ~2,2 GB, chạy cùng phần dẫn đường trên 8 GB |
-| Dẫn đường khi đang hỏi liên tục | mỗi khung 115 → 186 ms, hết hỏi thì về như cũ |
+| Single answer latency | 0.25–0.63 s |
+| End-to-end (question asked to answer received on phone) | 0.39–0.67 s |
+| GPU memory | ~2.2 GB, running alongside navigation on 8 GB VRAM |
+| Navigation frame time under continuous queries | 115 → 186 ms/frame, returning to normal once idle |
 
-Đã thử model nhỏ hơn: SmolVLM2-256M ra chữ vô nghĩa với tiếng Việt; InternVL3-1B nói được nhưng dài dòng, bỏ sót cầu
-thang và chậm hơn. Model 2B có lúc gọi nhầm (người đi bộ thành người đi xe máy).
+Smaller models tested: SmolVLM2-256M produced gibberish in Vietnamese; InternVL3-1B was coherent but verbose, missed stairs, and ran slower. The 2B model occasionally misclassifies objects (e.g., mistaking a pedestrian for a motorcyclist).
 
-Thử trên ảnh / video không cần kính (cần llama-server đang chạy, xem mục chạy máy chủ app):
+Test on images / videos without glasses hardware (requires `llama-server` running; see the app server section below):
 
 ```bash
-python tools/thu_quan_sat.py video.MOV --xuat ket_qua.mp4   # nghe câu hỏi trong video, hỏi model, xuất video có phụ đề câu hỏi + câu trả lời
-python tools/thu_quan_sat.py video.MOV --giay 10 30 --hoi "Phía trước có gì?"   # hoặc tự đặt câu hỏi và mốc giây
+python tools/thu_quan_sat.py video.MOV --xuat ket_qua.mp4   # detect spoken questions in video, query model, export subtitled video
+python tools/thu_quan_sat.py video.MOV --giay 10 30 --hoi "Phía trước có gì?"   # or specify timestamps and question manually
 ```
-Không có `--hoi`, công cụ tìm các đoạn có người nói trong video, chép thành chữ bằng PhoWhisper (chạy trên máy, như kính
-thật nghe câu hỏi) và chỉ hỏi model ở những câu là câu quan sát.
 
-Nút Hỏi hiện chỉ có trên app điện thoại (điện thoại đọc câu trả lời). Đường kính ESP32 qua `app_main.py` của dự án gốc
-chưa có nút hỏi: máy tính chưa có giọng đọc tiếng Việt chạy trên máy.
+Without `--hoi`, the tool detects speech segments in the video, transcribes them locally with PhoWhisper (simulating the glasses listening for questions), and only queries the vision model on observation questions.
 
-## Cấu trúc
+The Ask button is currently available only in the smartphone app (which speaks the answer aloud). The ESP32 glasses pipeline via `app_main.py` from the base project does not have the Ask button yet because the PC does not yet run local Vietnamese TTS.
+
+## Project Structure
 
 ```
 OpenAIglasses_for_Navigation/
-  dan_theo_vach.py        đo vạch (hai mép, độ lệch, chéo), luật nói dịch trái/phải, phân loại vật chắn/cạnh vạch (3D)
-  vat_chan_vach.py        bộ điều khiển vật chắn trên vạch: chọn bên đi vòng, câu nói, "Đã về vạch", nhớ xe chắn
-  ne_vat_can_do_sau.py    né vật cản bằng độ sâu (Depth Anything V2) + nhận diện (D-FINE), xe đang tới, mép vỉa hè
-  quan_sat.py             module quan sát môi trường: ảnh + câu hỏi -> mô hình nhìn trên máy (Qwen3-VL-2B)
-  uu_tien_cau.py          câu gấp ("Dừng lại", "đang tới", "chắn vạch") được chen ngang câu đang đọc
-  workflow_blindpath.py   ghép tất cả vào luồng dẫn đường (BlindPathNavigator)
-  audio_*.py, obstacle_detector_client.py, crosswalk_awareness.py   module hỗ trợ từ dự án gốc (để chạy được test)
-  tools/thu_quan_sat.py   thử quan sát trên ảnh / video bằng API thật
-  tools/esp32_ao/         "kính ESP32 ảo": phát lại video như camera kính thật (56°, mạng chậm), quét câu mâu thuẫn
-  tests/                  test (pytest)
-  docs/superpowers/       thiết kế (specs) và kế hoạch (plans) từng giai đoạn
+  dan_theo_vach.py        tactile path measurement (edges, offset, skew), left/right shift rules, 3D on-path/beside-path obstacle classification
+  vat_chan_vach.py        on-path obstacle controller: detour side selection, prompts, "Back on the tactile path", occluded vehicle memory
+  ne_vat_can_do_sau.py    depth-based obstacle avoidance (Depth Anything V2) + detection (D-FINE), approaching vehicles, curbs
+  quan_sat.py             environment observation module: frame + question -> local vision model (Qwen3-VL-2B)
+  uu_tien_cau.py          urgent prompts ("Stop", "approaching", "blocking path") interrupt currently playing speech
+  workflow_blindpath.py   integrates all components into the navigation pipeline (BlindPathNavigator)
+  audio_*.py, obstacle_detector_client.py, crosswalk_awareness.py   supporting modules from the base project (for running tests)
+  tools/thu_quan_sat.py   test environment observation on images / videos via the live API
+  tools/esp32_ao/         "virtual ESP32 glasses": replays video like a real camera (56° FOV, slow network), contradictory prompt scanner
+  tests/                  test suite (pytest)
+  docs/superpowers/       design specs and implementation plans by milestone
 loi_do_sau/
-  ket_hop_3_model.py      lõi của module 1: độ sâu + nhận diện vật + theo dõi vật + bộ nói (Speaker)
-  giong/, tao_giong.py    các mảnh giọng tiếng Việt (.wav) kính ghép thành câu khi tránh vật cản, và script tạo lại
-  gia_lap_kinh.py         làm ảnh điện thoại giống camera kính rẻ (nhiễu, mờ, rơi khung)
-  truc_tiep/              máy chủ cho app: iPhone gửi hình -> dẫn đường + nút Hỏi -> câu nói + WAV về iPhone
-    chay.py               bật máy chủ, đường hầm / nối thẳng qua WiFi, mã QR, tự bật model nhìn trên máy
-    may_chu.py            WebSocket nhận khung, chạy dẫn đường, gửi câu nói; nút Hỏi; nhật ký phiên
-    hoi_dap.py            nút Hỏi: HoiTrenMay (mô hình nhìn trên máy)
-    chung_chi.py          chứng chỉ https nội bộ để iPhone nối thẳng laptop (chỉ ký được cho IP nội bộ)
-    static/               trang app (bản do máy tính phục vụ; app/ là bản đưa lên GitHub Pages)
+  ket_hop_3_model.py      Module 1 core: depth + object detection + tracking + speech engine (Speaker)
+  giong/, tao_giong.py    Vietnamese audio fragments (.wav) concatenated for obstacle avoidance prompts, plus generation script
+  gia_lap_kinh.py         degrades phone video to simulate a cheap glasses camera (noise, blur, frame drops)
+  truc_tiep/              app server: iPhone streams frames -> navigation + Ask button -> prompts + WAV back to iPhone
+    chay.py               starts the server, tunnel / direct WiFi mode, QR codes, and auto-launches the local vision model
+    may_chu.py            WebSocket frame receiver, navigation runner, prompt sender, Ask button handler, session logger
+    hoi_dap.py            Ask button backend: HoiTrenMay (local vision model)
+    chung_chi.py          local HTTPS certificate generator for direct iPhone-to-laptop WiFi connections (LAN IPs only)
+    static/               web app served directly by the computer (app/ is the GitHub Pages build)
 ```
 
-## Cài và chạy test
+## Installation and Running Tests
 
 ```bash
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cd OpenAIglasses_for_Navigation
-python -m pytest tests -q          # không cần GPU / model / khóa API
+python -m pytest tests -q          # no GPU, models, or API keys required
 ```
 
-
-
-| Biến | Mặc định | Ý nghĩa |
+| Environment Variable | Default | Description |
 |---|---|---|
-| `AIGLASS_DAN_VACH` | bật | dẫn theo vạch kiểu mới (`0` = luật gốc) |
-| `AIGLASS_VAT_CHAN_VACH` | bật | bộ điều khiển vật chắn trên vạch (`0` = như cũ) |
-| `AIGLASS_HFOV` | 70 | góc nhìn ngang camera (kính OV2640: 56) |
-| `AIGLASS_NOI_KHOANG_CACH` | 0 | `1` = đọc số mét |
+| `AIGLASS_DAN_VACH` | enabled | new tactile path navigation (`0` = original rules) |
+| `AIGLASS_VAT_CHAN_VACH` | enabled | on-path obstacle controller (`0` = legacy behavior) |
+| `AIGLASS_HFOV` | 70 | camera horizontal FOV in degrees (OV2640 glasses: 56) |
+| `AIGLASS_NOI_KHOANG_CACH` | 0 | `1` = announce distances in meters |
 
-Không có khóa API nào trong mã; nếu dùng phần chat của dự án gốc, đặt khóa trong `.env` (đã nằm trong `.gitignore`).
+No API keys are stored in the repository; if using the chat component from the base project, place keys in `.env` (already in `.gitignore`).
 
-## Chạy máy chủ cho app (iPhone làm kính)
+## Running the App Server (iPhone as Glasses)
 
 ```bash
-# 1. Model nhìn trên máy cho nút Hỏi (một lần; ~1,6 GB). Không có thì nút Hỏi tắt (dẫn đường vẫn chạy).
+# 1. Local vision model for the Ask button (one-time setup; ~1.6 GB). If omitted, Ask is disabled while navigation still works.
 mkdir -p ~/.local/opt ~/.local/share/glassai/qwen3vl
-#    llama.cpp bản Vulkan cho Linux: https://github.com/ggml-org/llama.cpp/releases (llama-bXXXX-bin-ubuntu-vulkan-x64)
-#    -> giải nén vào ~/.local/opt/ ; đặt AIGLASS_LLAMA_SERVER nếu đường dẫn khác mặc định trong chay.py
-#    Qwen3VL-2B-Instruct-Q4_K_M.gguf + mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf từ Qwen/Qwen3-VL-2B-Instruct-GGUF
-#    -> ~/.local/share/glassai/qwen3vl/ (hoặc AIGLASS_QWEN_VL_DIR)
-# 2. Bật máy chủ (từ thư mục gốc repo). iPhone và máy tính cùng WiFi, nối thẳng không qua Internet:
+#    llama.cpp Vulkan build for Linux: https://github.com/ggml-org/llama.cpp/releases (llama-bXXXX-bin-ubuntu-vulkan-x64)
+#    -> extract to ~/.local/opt/ ; set AIGLASS_LLAMA_SERVER if using a different path than the default in chay.py
+#    Qwen3VL-2B-Instruct-Q4_K_M.gguf + mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf from Qwen/Qwen3-VL-2B-Instruct-GGUF
+#    -> ~/.local/share/glassai/qwen3vl/ (or AIGLASS_QWEN_VL_DIR)
+# 2. Start the server (from the repository root). With iPhone and PC on the same WiFi (direct LAN, no Internet needed):
 python -m loi_do_sau.truc_tiep.chay --noi-thang --trang-may-tinh
-#    lần đầu: quét mã QR cài chứng chỉ trên iPhone (Cài đặt -> Cài đặt chung -> Giới thiệu -> Cài đặt tin cậy chứng
-#    nhận -> bật), rồi quét mã QR mở app. Không chung WiFi: bỏ --noi-thang (đi qua đường hầm Cloudflare, chậm hơn).
-#    Linux có tường lửa ufw: mở cổng 8765-8766 cho mạng nội bộ.
+#    First time: scan the QR code to install the certificate on iPhone (Settings -> General -> About -> Certificate Trust
+#    Settings -> enable), then scan the QR code to open the app. Not on the same WiFi: omit --noi-thang (uses a Cloudflare
+#    tunnel, slightly higher latency).
+#    Linux with ufw firewall: allow ports 8765-8766 on the local network.
 ```
 
-| Biến / cờ | Ý nghĩa |
+| Variable / Flag | Description |
 |---|---|
-| `AIGLASS_MAY_NHIN=0` | không bật model trên máy |
-| `AIGLASS_MAY_NHIN_GPU` | GPU cho llama-server (mặc định tự chọn GPU NVIDIA; GPU tích hợp lấy RAM chung, dễ hết RAM) |
+| `AIGLASS_MAY_NHIN=0` | disable auto-launching the local vision model |
+| `AIGLASS_MAY_NHIN_GPU` | GPU selector for `llama-server` (defaults to NVIDIA GPU; integrated GPUs share system RAM and may run out of memory) |
 
-Test máy chủ: `python -m pytest loi_do_sau/truc_tiep -q` (test cần video mẫu / giọng đọc / bản gốc tự bỏ qua khi thiếu).
+Run server tests: `python -m pytest loi_do_sau/truc_tiep -q` (tests requiring sample videos, audio clips, or base-project files are automatically skipped when missing).
 
+## Known Limitations
 
-## Giới hạn đã biết
-
-- Trong lúc giữ nút Hỏi, kính không báo nguy hiểm (để micro nghe rõ câu hỏi): chỉ hỏi khi đang đứng yên.
-- Model nhìn trên máy (2B) tả kém chi tiết và có lúc sai; câu trả lời chỉ để tham khảo, không thay gậy.
-- Câu trả lời do giọng tiếng Việt có sẵn của điện thoại đọc (iOS: tắt công tắc im lặng để nghe).
-
-- Ước lượng "xe đang tới" chỉ dựa vào độ sâu từ một camera: khi người quay đầu nhanh, xe đỗ bên cạnh có thể bị báo nhầm
-  là đang tới. Cần cảm biến chuyển động (IMU) trên kính để bù.
-- Đôi khi gọi sai tên vật (xe máy -> "Ô tô"); hướng đi vòng vẫn đúng.
-- Nhận lòng đường / vỉa hè đôi khi nhầm khi người ở trên vỉa hè nhưng không đứng trên vạch.
+- While holding the Ask button, hazard warnings are muted so the microphone can clearly capture the question: only ask while standing still.
+- The local 2B vision model has limited visual detail and can make mistakes; answers are for reference only and do not replace a white cane.
+- Answers are spoken using the phone's built-in Vietnamese TTS voice (on iOS, turn off the silent switch to hear audio).
+- Approaching-vehicle estimation relies solely on monocular depth: turning the head rapidly can trigger false approaching-vehicle alerts from parked vehicles nearby. An IMU sensor on the glasses is needed to compensate for head motion.
+- Occasional object misclassifications occur (e.g., motorbike called "car"), though the detour direction remains correct.
+- Roadway / sidewalk segmentation can occasionally misclassify when the user is on the sidewalk but not standing on the tactile path.
